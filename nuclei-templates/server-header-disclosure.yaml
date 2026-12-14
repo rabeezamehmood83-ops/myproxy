@@ -1,0 +1,14 @@
+id: server-header-disclosure
+info:
+  name: Server Version Header Disclosure
+  author: myproxy
+  severity: info
+  description: The Server header discloses software and version details (dsl matcher demo).
+  tags: myproxy,recon,info
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/"
+    matchers:
+      - type: dsl
+        dsl: ["contains(all_headers, 'Server:') && status_code >= 200 && status_code < 400"]

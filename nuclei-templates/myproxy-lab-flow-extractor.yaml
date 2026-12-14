@@ -1,0 +1,26 @@
+id: myproxy-lab-flow-extractor
+info:
+  name: myproxy Lab — Multi-Request Flow with Internal Extractor
+  author: myproxy
+  severity: medium
+  description: Lab template — request 1 extracts an href, request 2 follows it. Proves extractors + variable interpolation.
+  tags: myproxy-lab,flow
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/"
+    extractors:
+      - type: regex
+        name: lablink
+        regex: ["href='(/item\\?id=1[^']*)'"]
+        internal: true
+  - method: GET
+    path:
+      - "{{BaseURL}}{{lablink}}"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: word
+        words: ["Search results for <b>hello</b>"]
+        part: body

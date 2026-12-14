@@ -1,0 +1,63 @@
+name: dependency security
+
+# A security tool that does not audit its own dependencies is
+# a contradiction. Two things on every push/PR to main:
+#   1. pip-audit over the PINNED requirements.lock — report ALWAYS;
+#   2. a CycloneDX SBOM artifact, so what we ship is enumerated.
+#
+# STRICT GATE: the job goes RED on any known CVE when the repo variable
+# STRICT_DEPS_AUDIT is "1". It ships off because the lock file carries a
+# findings baseline: flip the variable after re-locking (pip-compile on a
+# machine where every wheel resolves). The gate being one variable away is the
+# point — the audit cannot be forgotten, only consciously deferred.
+#
+# Run the same audit locally: scripts/dep_audit.sh
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit:
+    runs-on: ubuntu-latest
+    env:
+      STRICT: ${{ vars.STRICT_DEPS_AUDIT == '1' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: install audit tooling
+        run: python -m pip install -q pip-audit cyclonedx-bom
+      - name: pip-audit (requirements.lock)
+        run: |
+          set +e
+          python -m pip_audit -r requirements.lock --format markdown \
+            > artifacts/pip_audit.md
+          CODE=$?
+          echo "pip-audit exit: $CODE (0 = no known CVEs)"
+          echo "pip_audit_exit=$CODE" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: SBOM (CycloneDX JSON)
+        run: |
+          mkdir -p artifacts
+          python -m cyclonedx_py requirements requirements.lock \
+            --only-prod -o artifacts/sbom.json --format json || \
+          python -m cyclonedx_py -r requirements.lock \
+            -o artifacts/sbom.json --format json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom-and-audit
+          path: artifacts/
+      - name: strict gate (repo variable STRICT_DEPS_AUDIT=1)
+        if: ${{ vars.STRICT_DEPS_AUDIT == '1' }}
+        run: |
+          python -m pip_audit -r requirements.lock --strict
+        # this step fails the job on any known CVE — deliberate
+      - if: failure()
+        run: echo "::error::pip-audit found known CVEs with the strict gate on — pin patched versions, do not ignore."

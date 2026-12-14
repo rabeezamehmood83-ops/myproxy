@@ -1,0 +1,45 @@
+[project]
+name = "myproxy"
+# Version is dynamic — read from backend/__init__.py (single source of
+# truth; pyproject/api/tests used to drift independently).
+dynamic = ["version"]
+license = {text = "MIT"}
+description = "An intercepting proxy for authorized web security testing"
+requires-python = ">=3.11"
+dependencies = [
+    "mitmproxy>=11.0",
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "httpx>=0.27",
+    "pydantic>=2.0",
+    "qrcode>=7.4",
+    "pillow>=10.0",
+    # v8: these three were only in requirements.txt — a wheel built from
+    # pyproject missed them and crashed on first import (api/tlsfp/nuclei
+    # import curl_cffi + yaml; the WSS layer imports websockets).
+    "pyyaml>=6.0",
+    "websockets>=12.0",
+    "curl_cffi>=0.7",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+# v1 pointed this at the async main() coroutine, which never ran — fixed.
+# v4: `myproxy` is now a real CLI (serve/scan); scan writes SARIF for CI.
+myproxy = "backend.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+# Explicit package list — without it setuptools' flat-layout discovery
+# refuses to build ("multiple top-level packages: logs, checks, backend,
+# frontend, wordlists"), so `pip install -e .` — and therefore the whole
+# CI pipeline — died on every fresh machine.
+[tool.setuptools]
+packages = ["backend"]
+
+[tool.setuptools.dynamic]
+version = {attr = "backend.__version__"}

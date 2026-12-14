@@ -1,0 +1,18 @@
+id: git-config-exposure
+info:
+  name: Git Repository Exposure (.git/HEAD)
+  author: myproxy
+  severity: high
+  description: The .git directory is web-accessible, source code can be recovered.
+  tags: myproxy,exposure,git
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/.git/HEAD"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: word
+        words: ["ref: "]
+        part: body

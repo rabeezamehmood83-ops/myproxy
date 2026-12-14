@@ -1,0 +1,18 @@
+id: spring-actuator-exposed
+info:
+  name: Spring Boot Actuator Exposed
+  author: myproxy
+  severity: medium
+  description: Spring Boot actuator endpoints are reachable without authentication.
+  tags: myproxy,config,misconfig
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/actuator"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: word
+        words: ["_links"]
+        part: body

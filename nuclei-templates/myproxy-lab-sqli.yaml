@@ -1,0 +1,18 @@
+id: myproxy-lab-sqli
+info:
+  name: myproxy Lab — SQLite Error-Based SQLi on /item
+  author: myproxy
+  severity: high
+  description: Lab template — proves the engine end-to-end against examples/vuln_lab.py.
+  tags: myproxy-lab,sqli
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/item?id=zq9'"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: word
+        words: ["SQLite3::"]
+        part: body

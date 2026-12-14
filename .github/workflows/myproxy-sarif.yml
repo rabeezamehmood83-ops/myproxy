@@ -1,0 +1,111 @@
+name: myproxy SARIF scan
+
+# Scans the demo lab (examples/vuln_lab.py) out of the box so the pipeline
+# is alive the moment you push — and every myproxy finding lands in
+# GitHub's Security tab as a real code-scanning alert.
+#
+# To scan YOUR app instead:
+#   * workflow_dispatch → set `targets` to your URL(s) and `allow` to the
+#     hosts the scan may touch, or
+#   * hardcode TARGETS/ALLOW below (or use repository variables), and
+#     optionally add a repo secret TARGET_COOKIE for authenticated scans.
+#
+# The gate: `--fail-at` makes `myproxy scan` exit 1 when findings at/above
+# the chosen severity exist — the job goes red AFTER the SARIF is uploaded,
+# so the Security tab still gets every alert.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1"        # weekly, Mondays 03:17 UTC
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: "URL(s) to scan, space-separated (empty = built-in demo lab)"
+        required: false
+        default: ""
+      fail_at:
+        description: "Fail CI when findings at/above this severity exist"
+        type: choice
+        options: [high, medium, low, none]
+        default: high
+      allow:
+        description: "Hosts the scan may touch — comma list, * = anything"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  security-events: write        # upload-sarif needs this
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    env:
+      TARGETS: ${{ inputs.targets || 'http://127.0.0.1:5055/item?id=1&file=notes.txt&q=hello&url=/done http://127.0.0.1:5055/api/echo?name=demo' }}
+      FAIL_AT: ${{ inputs.fail_at || 'high' }}
+      ALLOW: ${{ inputs.allow || '127.0.0.1,localhost' }}
+      TARGET_COOKIE: ${{ secrets.TARGET_COOKIE }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install myproxy (this repo) as a CLI
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+          myproxy scan --help | head -8
+
+      - name: Start demo target (built-in vulnerable lab)
+        run: |
+          nohup python examples/vuln_lab.py --port 5055 > lab.log 2>&1 &
+          for i in $(seq 1 20); do
+            curl -fsS http://127.0.0.1:5055/ >/dev/null 2>&1 && break
+            sleep 0.5
+          done
+          curl -fsS http://127.0.0.1:5055/ >/dev/null
+
+      - name: myproxy scan → SARIF
+        run: |
+          set +e
+          rc=0; i=0
+          extra=""
+          [ "$FAIL_AT" != "none" ] && extra="--fail-at $FAIL_AT"
+          cookie_args=""
+          [ -n "$TARGET_COOKIE" ] && cookie_args="--cookie $TARGET_COOKIE"
+          for t in $TARGETS; do
+            i=$((i+1))
+            echo "::group::scan $t"
+            myproxy scan --url "$t" --format sarif -o "myproxy-$i.sarif" \
+              --allow "$ALLOW" $cookie_args $extra -v
+            [ $? -ne 0 ] && rc=$?
+            echo "::endgroup::"
+          done
+          ls -l myproxy-*.sarif
+          echo "MPX_GATE_RC=$rc" >> "$GITHUB_ENV"
+
+      - name: Upload SARIF artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: myproxy-sarif
+          path: myproxy-*.sarif
+          if-no-files-found: warn
+
+      - name: Upload to GitHub code scanning (Security tab)
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: .
+
+      - name: Quality gate (--fail-at)
+        if: ${{ env.MPX_GATE_RC != '0' }}
+        run: |
+          echo "::error::myproxy gate: findings at/above $FAIL_AT — \
+          see the Security tab and the myproxy-sarif artifact"
+          exit 1

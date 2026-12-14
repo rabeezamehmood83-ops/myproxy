@@ -1,0 +1,31 @@
+__pycache__/
+*.pyc
+*.db
+.venv/
+.pytest_cache/
+frontend/dist/
+logs/
+*.db-journal
+*.db-wal
+*.db-shm
+# v8 release-hygiene audit: secrets must NEVER be committed
+.token
+.vaultkey
+.grantkey
+.traffickey
+.checkpointkey
+.headseq
+# tool/editor clutter
+.vscode/
+*.egg-info/
+.impeccable/
+.ci-local/
+# redacted review exports
+myproxy-review-*.zip
+
+# secrets / runtime
+.env
+*.key
+*.pem
+myproxy.log
+*.log

@@ -1,0 +1,18 @@
+id: env-file-exposure
+info:
+  name: Environment File Exposure (.env)
+  author: myproxy
+  severity: high
+  description: A .env file with credentials is served by the web server.
+  tags: myproxy,exposure,config
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/.env"
+    matchers:
+      - type: status
+        status: [200]
+      - type: word
+        words: ["DB_PASSWORD", "DATABASE_URL", "APP_KEY", "SECRET_KEY"]
+        condition: or
+        part: body

